@@ -9,6 +9,7 @@
 -- 5) ödeme kilidi: aynı kullanıcı için aynı anda tek ödeme sayfası hazırlanır (sadece sunucu).
 -- 6) lisans kodları: kaldırıldı (görev 80'de kurulduysa silinir).
 -- 7) kartla ödeme (iyzico): sipariş; ödeme iyzico'dan doğrulanınca lisans kendiliğinden açılır (Edge Functions).
+-- 8) otomatik e-postalar (Brevo): hoş geldin, deneme yarın bitiyor, deneme bitti; zamanlayıcı ve Edge Function.
 
 -- ============ 1) Abonelikler ============
 create table if not exists public.abonelikler (
@@ -725,3 +726,119 @@ revoke all on function public.odeme_tamamla(uuid, text), public.odeme_listesi(bo
   public.odeme_iade(uuid) from public, anon, authenticated;
 grant execute on function public.odeme_tamamla(uuid, text), public.odeme_listesi(boolean), public.odeme_fatura_kesildi(uuid),
   public.odeme_iade(uuid) to service_role;
+
+-- ============ 8) Otomatik e-postalar (Brevo) ============
+-- Görev 82. Zamanlayıcı (pg_cron, 5 dakikada bir) Edge Function eposta-zamanlayici'yi çağırır (pg_net). Fonksiyon
+-- eposta_adaylari ile kime hangi e-postanın gideceğini alır, önce eposta_gonderimleri'ne satır yazarak e-postayı "kapar"
+-- (aynı e-posta iki kez gitmez), sonra Brevo ile gönderir; gönderilemezse satırı siler, sonraki turda yeniden dener.
+-- Türler: hos_geldin (kayıttan 10 dakika sonra, ilk 2 gün içinde), deneme_yarin (2. gün, lisans yoksa), deneme_bitti
+-- (3. günden sonra, hiç lisans almamışsa). Teknisyen, demo hesabı ve test adresleri (@example.com, +fxtest) hiç almaz.
+-- Fonksiyonun EPOSTA_BASLANGIC sırrı yoksa hiç e-posta gitmez; sadece o tarihten sonra açılan hesaplar alır.
+-- Zamanlayıcının gizli başlığı Vault'ta (eposta_cron_gizli); bu bölüm ilk çalışmada kendisi rastgele üretir, kimse görmez.
+create extension if not exists pg_cron;
+create extension if not exists pg_net;
+
+create table if not exists public.eposta_gonderimleri (
+  user_id uuid not null references auth.users (id) on delete cascade,
+  tur text not null check (tur in ('hos_geldin', 'deneme_yarin', 'deneme_bitti')),
+  gonderildi timestamptz not null default now(),
+  mesaj_id text,
+  primary key (user_id, tur)
+);
+create index if not exists eposta_gonderimleri_gonderildi on public.eposta_gonderimleri (gonderildi);
+alter table public.eposta_gonderimleri enable row level security;
+-- Politika yok: uygulama (anon, authenticated) hiç erişemez; sadece sunucu (service_role).
+revoke all on table public.eposta_gonderimleri from public, anon, authenticated;
+grant select, insert, update, delete on table public.eposta_gonderimleri to service_role;
+
+-- Gönderilecek e-postalar. p_simdi sadece testler içindir (zamanı ileri alarak denemek); zamanlayıcı göndermez.
+-- "Lisanslı" = abonelikler.bitis > şimdi (süresiz 2099-12-31 dahil). deneme_bitti, lisansı sonradan biten hesaba
+-- "denemen bitti" demesin diye sadece hiç abonelik satırı olmayan hesaba gider.
+create or replace function public.eposta_adaylari(p_baslangic timestamptz, p_limit integer default 50, p_simdi timestamptz default now())
+returns table (user_id uuid, email text, dil text, tur text)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  with h as (
+    select u.id, u.email::text as email, u.created_at,
+           case when u.raw_user_meta_data->>'dil' = 'en' then 'en' else 'tr' end as dil,
+           exists (select 1 from public.abonelikler a where a.user_id = u.id and a.bitis > p_simdi) as lisansli,
+           exists (select 1 from public.abonelikler a where a.user_id = u.id) as abonelik_satiri
+    from auth.users u
+    where p_baslangic is not null
+      and u.created_at >= p_baslangic
+      and coalesce(u.email, '') <> ''
+      and u.email not ilike '%@example.com'
+      and u.email not ilike '%+fxtest%'
+      and lower(u.email) <> 'demo@motiqai.com'
+      and not exists (select 1 from public.ekip_uyeleri e where e.user_id = u.id)
+  ), a as (
+    select h.id, h.email, h.dil, 'hos_geldin'::text as tur, h.created_at, 1 as sira
+      from h where p_simdi >= h.created_at + interval '10 minutes' and p_simdi < h.created_at + interval '2 days'
+    union all
+    select h.id, h.email, h.dil, 'deneme_yarin', h.created_at, 2
+      from h where p_simdi >= h.created_at + interval '2 days' and p_simdi < h.created_at + interval '3 days' and not h.lisansli
+    union all
+    select h.id, h.email, h.dil, 'deneme_bitti', h.created_at, 3
+      from h where p_simdi >= h.created_at + interval '3 days' and not h.abonelik_satiri
+  )
+  select a.id, a.email, a.dil, a.tur
+  from a
+  where not exists (select 1 from public.eposta_gonderimleri g where g.user_id = a.id and g.tur = a.tur)
+  order by a.created_at, a.sira
+  limit greatest(least(coalesce(p_limit, 50), 500), 0);
+$$;
+revoke all on function public.eposta_adaylari(timestamptz, integer, timestamptz) from public, anon, authenticated;
+grant execute on function public.eposta_adaylari(timestamptz, integer, timestamptz) to service_role;
+
+-- Bugün (İstanbul saatiyle) gönderilen e-posta sayısı. Brevo ücretsiz planı günde 300; fonksiyon 250'de durur.
+create or replace function public.eposta_bugun()
+returns integer
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select count(*)::integer from public.eposta_gonderimleri
+  where gonderildi >= (date_trunc('day', now() at time zone 'Europe/Istanbul') at time zone 'Europe/Istanbul');
+$$;
+revoke all on function public.eposta_bugun() from public, anon, authenticated;
+grant execute on function public.eposta_bugun() to service_role;
+
+-- Zamanlayıcının gizli başlığı: yoksa rastgele üretilir (64 karakter), Vault'ta şifreli durur.
+do $$
+begin
+  if not exists (select 1 from vault.secrets where name = 'eposta_cron_gizli') then
+    perform vault.create_secret(replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', ''), 'eposta_cron_gizli',
+      'eposta-zamanlayici: pg_cron isteğinin x-cron-gizli başlığı');
+  end if;
+end $$;
+
+-- Edge Function başlığı bununla doğrular (değer hiçbir yere dönmez, sadece doğru / yanlış).
+create or replace function public.eposta_cron_dogrula(p_deger text)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select coalesce(length(p_deger), 0) >= 32 and exists (
+    select 1 from vault.decrypted_secrets s where s.name = 'eposta_cron_gizli' and s.decrypted_secret = p_deger
+  );
+$$;
+revoke all on function public.eposta_cron_dogrula(text) from public, anon, authenticated;
+grant execute on function public.eposta_cron_dogrula(text) to service_role;
+
+-- Zamanlayıcı: 5 dakikada bir. Aynı adda iş varsa önce kaldırılır.
+select cron.unschedule(jobid) from cron.job where jobname = 'eposta-zamanlayici';
+select cron.schedule('eposta-zamanlayici', '*/5 * * * *', $cron$
+  select net.http_post(
+    url := 'https://wpvivfwzqrkgghqgqhig.supabase.co/functions/v1/eposta-zamanlayici',
+    headers := jsonb_build_object(
+      'Content-Type', 'application/json',
+      'x-cron-gizli', coalesce((select decrypted_secret from vault.decrypted_secrets where name = 'eposta_cron_gizli'), '')),
+    body := '{}'::jsonb,
+    timeout_milliseconds := 60000);
+$cron$);
