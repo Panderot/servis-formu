@@ -77,7 +77,7 @@ const BOLUMLER: Bolum[] = [
     [
       "Müşterilerini bilgilendirmek (aydınlatmak), gereken durumlarda açık rızalarını almak ve onlardan gelen başvuruları yanıtlamak senin yükümlülüğündür.",
       "Bu bilgileri yalnızca hizmeti sunmak için ve senin talimatınla işleriz; başka bir amaçla kullanmaz, satmaz ve reklam için kullanmayız.",
-      "Hizmeti sunmak için altyapı sağlayıcılarıyla çalışırız (Supabase: veritabanı ve dosya depolama, Almanya; Vercel: sitenin sunulması; iyzico: yalnızca abonelik ödemesi, Türkiye, müşteri bilgilerine erişmez).",
+      "Hizmeti sunmak için altyapı sağlayıcılarıyla çalışırız (Supabase: veritabanı ve dosya depolama, Almanya; Vercel: sitenin sunulması; iyzico: yalnızca abonelik ödemesi, Türkiye, müşteri bilgilerine erişmez; Brevo: yalnızca hesap e-postalarının gönderimi, Avrupa Birliği, müşteri bilgilerine erişmez).",
     ],
     "Karşılıklı yükümlülüklerimizin ayrıntıları Veri işleme sözleşmesindedir (fixnotee.vercel.app/veri-isleme). Bu sözleşme Kullanım koşullarının parçasıdır ve müşteri bilgileri konusunda önceliklidir. Kendi kişisel verilerin için Gizlilik politikası geçerlidir.",
   ]],
@@ -185,7 +185,7 @@ const BOLUMLER_EN: Bolum[] = [
     [
       "Informing your customers, obtaining their explicit consent where required and answering their requests are your obligations.",
       "We process this information only to provide the service and on your instructions; we do not use it for any other purpose, sell it or use it for advertising.",
-      "We work with infrastructure providers to run the service (Supabase: database and file storage, Germany; Vercel: serving the site; iyzico: subscription payments only, Turkey, with no access to customer details).",
+      "We work with infrastructure providers to run the service (Supabase: database and file storage, Germany; Vercel: serving the site; iyzico: subscription payments only, Turkey, with no access to customer details; Brevo: account emails only, European Union, with no access to customer details).",
     ],
     "The details of our obligations to each other are in the Data processing agreement (fixnotee.vercel.app/veri-isleme). It forms part of these Terms of use and takes precedence on customer details. The Privacy policy covers your own personal data.",
   ]],
@@ -238,13 +238,13 @@ export default function Kosullar() {
       metin={{
         tr: {
           baslik: "Kullanım ve Abonelik Koşulları",
-          tarih: "19 Kasım 2026",
+          tarih: "28 Kasım 2026",
           giris: "Fixnote'a hesap açarak ya da Fixnote'u kullanarak bu koşulları kabul etmiş olursun. Kişisel verilerinle ilgili ayrıntılar Gizlilik politikasında, müşterilerinin bilgileriyle ilgili ayrıntılar Veri işleme sözleşmesinde yazar.",
           bolumler: BOLUMLER,
         },
         en: {
           baslik: "Terms of use and subscription",
-          tarih: "19 November 2026",
+          tarih: "28 November 2026",
           giris: "By opening a Fixnote account or using Fixnote, you accept these terms. Details about your personal data are in the Privacy policy, and details about your customers' information are in the Data processing agreement.",
           bolumler: BOLUMLER_EN,
         },
