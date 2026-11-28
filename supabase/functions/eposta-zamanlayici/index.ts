@@ -7,8 +7,25 @@
 // Each e-mail is first claimed with a row in eposta_gonderimleri (primary key user_id + tur), so it is sent once even
 // if two runs overlap; when Brevo refuses it the row is deleted and the next run tries again.
 // Logs carry the user id, the e-mail type and an error code only: never an e-mail address, never a secret.
-import { uygulamaUrl, yonetici } from "../_shared/iyzico.ts";
+import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.117.2";
 import { sablon, type Eposta, type Tur } from "./sablon.ts";
+
+// Kept here (not imported from _shared/iyzico.ts) so the e-mails don't depend on the payment code; same logic.
+// Edge Functions get SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY; projects on the new keys also get SUPABASE_SECRET_KEYS.
+function yonetici(): SupabaseClient {
+  let anahtar = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+  if (!anahtar) {
+    try {
+      anahtar = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") ?? "{}").default ?? "";
+    } catch {
+      anahtar = "";
+    }
+  }
+  const url = Deno.env.get("SUPABASE_URL") ?? "";
+  if (!url || !anahtar) throw new Error("eksik ortam degiskeni: SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY");
+  return createClient(url, anahtar, { auth: { persistSession: false, autoRefreshToken: false } });
+}
+const uygulamaUrl = () => (Deno.env.get("UYGULAMA_URL") ?? "https://fixnotee.vercel.app").replace(/\/+$/, "");
 
 const GUNLUK_SINIR = 250; // Brevo free plan: 300 a day, password codes from Supabase included
 const TUR_BASINA = 50;
