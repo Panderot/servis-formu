@@ -14,3 +14,7 @@ verify_jwt = false
 
 [functions.iyzico-bildirim]
 verify_jwt = false
+
+# eposta-zamanlayici (task 82) is called by pg_cron without a user JWT; it checks the x-cron-gizli header (Vault) in code.
+[functions.eposta-zamanlayici]
+verify_jwt = false

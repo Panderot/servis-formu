@@ -12,6 +12,7 @@ import EkipKarti from "./EkipKarti";
 import HesapSilKarti from "./HesapSilKarti";
 import SifreKarti from "./SifreKarti";
 import MusteriBilgiKarti from "./MusteriBilgiKarti";
+import HosGeldinKarti, { hosGeldinKapali } from "./HosGeldinKarti";
 import { SALT_OKUNUR_UYARI, useSaltOkunur } from "./HesapKapisi";
 import { DilDugmesi } from "./Dil";
 import { Gecis, Iskelet, KaydetDugme, Liste, NavGosterge, Sayi, TostAlani, kaydirGel, kaydirGit, tostGoster, useGenis } from "./Hareket";
@@ -85,6 +86,12 @@ export default function Uygulama({ mod }: { mod: Mod }) {
     if (ekip) { try { localStorage.setItem(teknisyenAnahtar(ekip.uid), ad); } catch {} }
   };
   const formFirma = teknisyen ? { ...firma, teknisyen: tekAd } : firma;
+  // Welcome card (task 82): a new owner account without reports; closed once = gone on this device for this user.
+  const [hosGeldinGizli, setHosGeldinGizli] = useState(true);
+  useEffect(() => {
+    if (ekip?.uid) setHosGeldinGizli(hosGeldinKapali(ekip.uid));
+  }, [ekip?.uid]);
+  const hosGeldin = bulut && hazir && !!ekip && !teknisyen && !saltOkunur && raporlar.length === 0 && !hosGeldinGizli;
   const [gor, setGor] = useState<Gorunum>("raporlar");
   const [secili, setSecili] = useState<string>("");
   const [mobilDetay, setMobilDetay] = useState(false);
@@ -423,7 +430,10 @@ export default function Uygulama({ mod }: { mod: Mod }) {
           {d?.hata && (
             <div data-senkron-hata role="alert" style={{ background: "var(--bad-soft)", color: "var(--bad)", borderRadius: 12, padding: "10px 14px", fontSize: 13, fontWeight: 700, marginBottom: 14 }}>{d.hata}</div>
           )}
-          {bulut && hazir && !firma.ad.trim() && !saltOkunur && (
+          {hosGeldin && ekip && (
+            <HosGeldinKarti uid={ekip.uid} dil={dil} onFirma={() => git("ayarlar")} onYeni={() => yeniForm()} onKapat={() => setHosGeldinGizli(true)} />
+          )}
+          {bulut && hazir && !firma.ad.trim() && !saltOkunur && !hosGeldin && (
             <button data-firma-eksik onClick={() => git("ayarlar")} className="card" style={{ width: "100%", padding: "12px 14px", marginBottom: 14, display: "flex", gap: 10, alignItems: "center", cursor: "pointer", textAlign: "left", boxShadow: "none" }}>
               <span style={{ flex: "none", width: 30, height: 30, borderRadius: 9, background: "var(--warn-soft)", color: "var(--warn)", display: "grid", placeItems: "center" }}><Ikon ad="ayar" boy={15} /></span>
               <span style={{ flex: 1, minWidth: 0, fontSize: 13.5, fontWeight: 700 }}>{c("Rapor başlığın boş. Firma adını, telefonunu ve logonu ekle.", "Your report header is empty. Add your company name, phone and logo.")}<span style={{ display: "block", fontSize: 12.5, color: "var(--muted)", fontWeight: 600 }}>{c("Firma ve şablonlar", "Company and templates")}</span></span>
