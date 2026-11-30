@@ -10,8 +10,9 @@ export const planMi = (x: unknown): x is Plan => x === "usta" || x === "firma";
 export const donemMi = (x: unknown): x is Donem => x === "aylik" || x === "yillik";
 export const tutar = (p: Plan, d: Donem) => (d === "aylik" ? PAKET[p].ay : PAKET[p].yil);
 
-// Licences (task 75): one product, three licence types, TL, VAT included. Sold on WhatsApp (LISANS_WHATSAPP);
-// the owner opens the licence by hand in public.abonelikler (donem = the type, plan empty; SQL in CLAUDE.md).
+// Licences (task 75): one product, three licence types, TL, VAT included. Sold on the motiqai.com purchase page
+// (task 89, app/lib/satinAlma.ts; WhatsApp LISANS_WHATSAPP only for questions); the owner opens the licence by hand
+// in public.abonelikler (donem = the type, plan empty; SQL in CLAUDE.md).
 // PAKET above stays for the legal pages and the payment API.
 // Card payment (task 81) charges the server's own prices: FIYAT in supabase/functions/_shared/iyzico.ts MUST stay equal to LISANS.
 export const LISANS = { aylik: 499, yillik: 4790, suresiz: 8990 } as const;
@@ -20,6 +21,11 @@ export const LISANS_TURLERI: LisansTuru[] = ["aylik", "yillik", "suresiz"];
 export const GUNCELLEME_YILLIK = 690; // optional updates and support after the first year of a lifetime licence
 export const LISANS_WHATSAPP = "905369011714";
 export const lisansMi = (x: unknown): x is LisansTuru => x === "aylik" || x === "yillik" || x === "suresiz";
+// Licence names and price units (licence page and licence panel).
+export const lisansAdi = (t: LisansTuru, dil: "tr" | "en") =>
+  ({ aylik: ["Aylık lisans", "Monthly licence"], yillik: ["Yıllık lisans", "Yearly licence"], suresiz: ["Süresiz lisans", "Lifetime licence"] } as const)[t][dil === "en" ? 1 : 0];
+export const lisansBirimi = (t: LisansTuru, dil: "tr" | "en") =>
+  ({ aylik: ["/ ay", "/ month"], yillik: ["/ yıl", "/ year"], suresiz: ["tek seferlik", "one-off"] } as const)[t][dil === "en" ? 1 : 0];
 
 // Turkish 03.10.2026, English 3 Oct 2026
 export const tarihKisa = (d: Date, dil: "tr" | "en") =>
@@ -64,5 +70,6 @@ export function fiyatSatirlari(dil: "tr" | "en"): string[] {
 // email (ABONELIK_EPOSTA) and entered by hand, as before.
 export const ODEME_ACIK = process.env.NEXT_PUBLIC_ODEME_ACIK === "1";
 // Card payment with iyzico (task 81) is switched on with NEXT_PUBLIC_IYZICO_ACIK=1: licence cards get "Kartla öde" and the
-// licence opens by itself after payment (supabase/functions). Off, /abonelik is exactly as in task 80 (WhatsApp + licence code).
+// licence opens by itself after payment (supabase/functions). Off, "Get a licence" opens the licence panel (LisansPaneli.tsx)
+// that leads to the motiqai.com purchase page (task 89).
 export const IYZICO_ACIK = process.env.NEXT_PUBLIC_IYZICO_ACIK === "1";

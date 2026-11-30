@@ -5,17 +5,19 @@ import Ikon, { Isaret } from "../components/Ikon";
 import { DilDugmesi } from "../components/Dil";
 import { useDil } from "../lib/dil";
 import { DENEME_GUN, supabase } from "../components/supabase";
-import { aboneligiYonet, odemeHataMetni } from "../components/odeme";
+import { aboneligiYonet, lisansOku, odemeHataMetni } from "../components/odeme";
+import LisansPaneli from "../components/LisansPaneli";
 import { OdemeLogolari } from "../components/YasalAlt";
-import { GUNCELLEME_YILLIK, IYZICO_ACIK, LISANS, LISANS_TURLERI, LISANS_WHATSAPP, ODEME_ACIK, lisansYazisi, tl, tlSayi, type LisansTuru } from "../lib/paket";
+import { GUNCELLEME_YILLIK, IYZICO_ACIK, LISANS, LISANS_TURLERI, LISANS_WHATSAPP, ODEME_ACIK, lisansAdi, lisansBirimi, lisansYazisi, tl, tlSayi, type LisansTuru } from "../lib/paket";
 import KartOdeme from "./KartOdeme";
 
-// /abonelik: the licence page (task 75). Three licence types (LISANS in app/lib/paket.ts), sold on WhatsApp: the
-// button opens a chat with the licence, the amount and the account's email; the owner opens the licence by hand in
-// public.abonelikler (SQL in CLAUDE.md) and the customer checks it here. Reached from the trial bar, the read-only
-// bar and the side menu in /app (app/components/HesapKapisi.tsx, Uygulama.tsx). Old ?paket= / ?donem= links are ignored.
+// /abonelik: the licence page (task 75). Three licence types (LISANS in app/lib/paket.ts). "Get a licence" (task 89)
+// opens the licence panel (app/components/LisansPaneli.tsx) for that card: pay on the motiqai.com purchase page with the
+// account's email; the owner opens the licence by hand in public.abonelikler (SQL in CLAUDE.md) and the customer checks
+// it here ("Check my licence"). WhatsApp is only a small "Ask on WhatsApp" link. Reached from /app when card payment is
+// on (otherwise /app opens the same panel), from the team card and from outside links. Old ?paket= / ?donem= are ignored.
 // The online payment (ODEME_ACIK, Stripe) is kept only for an existing subscription: "manage subscription".
-// Card payment (task 81, IYZICO_ACIK = NEXT_PUBLIC_IYZICO_ACIK=1; off, the page is as before): each card gets
+// Card payment (task 81, IYZICO_ACIK = NEXT_PUBLIC_IYZICO_ACIK=1; off, the licence panel above): each card gets
 // "Kartla öde" (billing step KartOdeme.tsx > Edge Function odeme-baslat > iyzico's page) and a small "WhatsApp'tan sor".
 // iyzico brings the customer back to /abonelik?odeme=<order id>; odeme-durum reads the order (and finalises it with iyzico
 // if still waiting), up to 3 tries 2 s apart. On load, an order still waiting from the last hour is checked once.
@@ -49,6 +51,7 @@ export default function AbonelikSecimi() {
   const [iptal, setIptal] = useState(false);
   const [kontrol, setKontrol] = useState<Kontrol>({ tur: "" });
   const [secili, setSecili] = useState<LisansTuru | null>(null); // card payment: the licence whose billing step is open
+  const [panel, setPanel] = useState<LisansTuru | null>(null); // card payment off: the licence panel, for this card's licence
   const [odeme, setOdeme] = useState<OdemeHal>({ tur: "" });
 
   // Card payment result (odeme-durum). sessiz: the automatic check on load, which only speaks up when the order was paid.
@@ -146,19 +149,12 @@ export default function AbonelikSecimi() {
     }
   };
 
-  // "Check my licence": reads the licence row again (the owner writes it after the WhatsApp payment).
+  // "Check my licence": reads the licence row again (the owner writes it after the payment). lisansOku: also the panel's.
   const lisansKontrol = async () => {
-    const sb = supabase();
-    if (!sb || hal.tur !== "hazir") return;
+    if (hal.tur !== "hazir") return;
     setKontrol({ tur: "bakiyor" });
-    const { data, error } = await sb.from("abonelikler").select("bitis, donem").eq("user_id", hal.uid).retry(false).maybeSingle();
-    if (error) {
-      setKontrol({ tur: "hata" });
-      return;
-    }
-    const s = data as { bitis?: string; donem?: string | null } | null;
-    const bitis = s?.bitis ? new Date(s.bitis) : null;
-    setKontrol(bitis && bitis.getTime() > Date.now() ? { tur: "aktif", yazi: lisansYazisi(s?.donem, bitis, dil) } : { tur: "yok" });
+    const s = await lisansOku(hal.uid);
+    setKontrol(s.tur === "aktif" ? { tur: "aktif", yazi: lisansYazisi(s.donem, s.bitis, dil) } : s);
   };
 
   const odemeWa = (metin: string) => {
@@ -166,9 +162,9 @@ export default function AbonelikSecimi() {
     const m = dil === "en" ? `Hello, I need help with my Fixnote card payment. My account: ${eposta}` : `Merhaba, Fixnote kartla ödememle ilgili yardım istiyorum. Hesabım: ${eposta}`;
     return <a data-odeme-whatsapp href={`https://wa.me/${LISANS_WHATSAPP}?text=${encodeURIComponent(m)}`} target="_blank" rel="noopener noreferrer" style={{ color: "inherit", textDecoration: "underline", textUnderlineOffset: 3 }}>{metin}</a>;
   };
-  const ad = (t: LisansTuru) => ({ aylik: c("Aylık lisans", "Monthly licence"), yillik: c("Yıllık lisans", "Yearly licence"), suresiz: c("Süresiz lisans", "Lifetime licence") })[t];
+  const ad = (t: LisansTuru) => lisansAdi(t, dil);
   const mesajAd = (t: LisansTuru) => ({ aylik: c("Aylık", "monthly"), yillik: c("Yıllık", "yearly"), suresiz: c("Süresiz", "lifetime") })[t];
-  const birim = (t: LisansTuru) => ({ aylik: c("/ ay", "/ month"), yillik: c("/ yıl", "/ year"), suresiz: c("tek seferlik", "one-off") })[t];
+  const birim = (t: LisansTuru) => lisansBirimi(t, dil);
   const waHref = (t: LisansTuru) => {
     const eposta = hal.tur === "hazir" ? hal.eposta : "";
     const metin = dil === "en"
@@ -283,9 +279,14 @@ export default function AbonelikSecimi() {
                       </a>
                     </>
                   ) : (
-                    <a data-lisans-al={t} className={one ? "btn" : "btn btn-ghost"} href={waHref(t)} target="_blank" rel="noopener noreferrer" style={{ width: "100%", paddingTop: 13, paddingBottom: 13 }}>
-                      <Ikon ad="mesaj" boy={15} />{c("Bu lisansı al", "Get this licence")}
-                    </a>
+                    <>
+                      <button type="button" data-lisans-al={t} aria-haspopup="dialog" className={one ? "btn" : "btn btn-ghost"} onClick={() => setPanel(t)} style={{ width: "100%", paddingTop: 13, paddingBottom: 13 }}>
+                        <Ikon ad="anahtar" boy={15} />{c("Lisans al", "Get a licence")}
+                      </button>
+                      <a data-lisans-sor={t} href={waHref(t)} target="_blank" rel="noopener noreferrer" style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 6, alignSelf: "center", marginTop: 6, padding: "6px 4px", fontSize: 13, fontWeight: 700, color: "var(--muted)", textDecoration: "underline", textUnderlineOffset: 3 }}>
+                        <Ikon ad="mesaj" boy={13} />{c("WhatsApp'tan sor", "Ask on WhatsApp")}
+                      </a>
+                    </>
                   )}
                 </div>
               );
@@ -311,7 +312,7 @@ export default function AbonelikSecimi() {
           )}
 
           <div className="card" style={{ ...kart, maxWidth: 520, margin: "20px auto 0", padding: "18px 20px", textAlign: "center", boxShadow: "none" }}>
-            <p style={{ fontSize: 14, fontWeight: 700, margin: 0 }}>{c("Ödemeden sonra lisansın aynı gün açılır.", "Your licence is activated the same day after payment.")}</p>
+            <p style={{ fontSize: 14, fontWeight: 700, margin: 0 }}>{c("Ödemeden sonra lisansın en geç 24 saat içinde açılır.", "After payment, your licence is activated within 24 hours at the latest.")}</p>
             <button data-lisans-kontrol className="btn btn-ghost" onClick={lisansKontrol} disabled={kontrol.tur === "bakiyor"} style={{ width: "100%", marginTop: 12 }}>
               {kontrol.tur === "bakiyor" ? c("Kontrol ediliyor…", "Checking…") : c("Lisansımı kontrol et", "Check my licence")}
             </button>
@@ -342,6 +343,7 @@ export default function AbonelikSecimi() {
           {c("Giriş yapılan hesap:", "Signed in as:")} {hal.eposta} · <Link href="/app" style={{ textDecoration: "underline", textUnderlineOffset: 3 }}>{c("Uygulamaya dön", "Back to the app")}</Link>
         </div>
       )}
+      {panel && hal.tur === "hazir" && <LisansPaneli donem={panel} uid={hal.uid} eposta={hal.eposta} dil={dil} onKapat={() => setPanel(null)} />}
     </main>
   );
 }
