@@ -21,6 +21,19 @@ async function git(yol: string, govde: object): Promise<string> {
   }
 }
 
+// "Check my licence": reads the licence row again (after a purchase the owner writes it by hand).
+// uid: the owner's user id (= the firm account). Used by the licence page and the licence panel.
+export type LisansSonuc = { tur: "aktif"; bitis: Date; donem: string | null } | { tur: "yok" } | { tur: "hata" };
+export async function lisansOku(uid: string): Promise<LisansSonuc> {
+  const sb = supabase();
+  if (!sb) return { tur: "hata" };
+  const { data, error } = await sb.from("abonelikler").select("bitis, donem").eq("user_id", uid).retry(false).maybeSingle();
+  if (error) return { tur: "hata" };
+  const s = data as { bitis?: string; donem?: string | null } | null;
+  const bitis = s?.bitis ? new Date(s.bitis) : null;
+  return bitis && bitis.getTime() > Date.now() ? { tur: "aktif", bitis, donem: s?.donem ?? null } : { tur: "yok" };
+}
+
 // isletme: the user ticked "I use Fixnote for my business" (the API refuses without it and records it in Stripe).
 export const odemeBaslat = (plan: Plan, donem: Donem, dil: Dil) => git("/api/odeme", { plan, donem, dil, isletme: true });
 export const aboneligiYonet = (dil: Dil) => git("/api/odeme/portal", { dil });

@@ -4,9 +4,10 @@ import Link from "next/link";
 import Ikon, { Isaret } from "./Ikon";
 import { DilDugmesi } from "./Dil";
 import { Iskelet } from "./Hareket";
+import LisansPaneli, { LisansAlDugme, LisansPaneliBaglam } from "./LisansPaneli";
 import { useDil, type Dil } from "../lib/dil";
 import { ABONELIK_EPOSTA, durumHesapla, supabase, type Durum } from "./supabase";
-import { IYZICO_ACIK, ODEME_ACIK, lisansYazisi } from "../lib/paket";
+import { ODEME_ACIK, lisansYazisi, type LisansTuru } from "../lib/paket";
 import { aboneligiYonet, odemeHataMetni } from "./odeme";
 import { BEKLEYEN_DAVET, EkipBaglam, ekipCevir, ekipOnbellekOku, ekipOnbellekYaz, tekBasina, type EkipBilgi } from "./ekip";
 
@@ -16,9 +17,13 @@ import { BEKLEYEN_DAVET, EkipBaglam, ekipCevir, ekipOnbellekOku, ekipOnbellekYaz
 // (/app?odeme=tamam) it waits until the Stripe webhook has written the new subscription.
 // Team: a technician sees the owner's firm account (app/components/ekip.ts); the trial and subscription
 // are the firm's, the technician only gets a lock screen to tell the owner.
+// "Get a licence" / "Renew" (owner only) open the licence panel (LisansPaneli.tsx, task 89) when card payment is off;
+// the panel is rendered here and opened from /app through LisansPaneliBaglam.
 const ONBELLEK = "fixnote_abonelik"; // last known licence end and type, so a paying user is not locked out offline
 const BEKLE_DENEME = 20; // back from payment: check the subscription every 2 s, up to 40 s
 const bekle = (ms: number) => new Promise((r) => setTimeout(r, ms));
+// Links in the dark top bar; also used as a button (licence panel), hence the reset of button looks.
+const SERIT_BAG = { color: "#fff", textDecoration: "underline", textUnderlineOffset: 3, whiteSpace: "nowrap", background: "none", border: "none", font: "inherit", cursor: "pointer" } as const;
 
 // True when the owner's trial or licence is over: the app shows records but offers no new report, edit or delete.
 // (The database refuses those writes anyway: RLS public.erisim_var().)
@@ -73,6 +78,7 @@ export default function HesapKapisi({ children }: { children: React.ReactNode })
   const [ekip, setEkip] = useState<EkipBilgi | null>(null);
   const [cikarildi, setCikarildi] = useState<string | null>(null); // removed from a team: that firm's name
   const [donem, setDonem] = useState<string | null>(null); // licence type: aylik | yillik | suresiz (public.abonelikler.donem)
+  const [panel, setPanel] = useState<LisansTuru | null>(null); // licence panel open, for this licence type
   const dil = useDil();
   const c = (tr: string, en: string) => (dil === "en" ? en : tr);
 
@@ -230,7 +236,7 @@ export default function HesapKapisi({ children }: { children: React.ReactNode })
   const saltOkunur = durum.tur === "bitti";
 
   return (
-    <>
+    <LisansPaneliBaglam.Provider value={teknisyen ? null : setPanel}>
       <div className="no-print" data-hesap={durum.tur} data-rol={ekip?.rol ?? "sahip"} style={{ background: "var(--ink)", color: "rgba(255,255,255,.72)", fontSize: 12.5, fontWeight: 600 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "7px 16px" }}>
           <span style={{ display: "inline-flex", alignItems: "center", gap: 7, minWidth: 0 }}>
@@ -244,14 +250,15 @@ export default function HesapKapisi({ children }: { children: React.ReactNode })
               <span><span className="hidden min-[380px]:inline">{c("Ücretsiz deneme: ", "Free trial: ")}</span><span className="min-[380px]:hidden">{c("Deneme: ", "Trial: ")}</span><b style={{ color: "#fff", whiteSpace: "nowrap" }}>{dil === "en" ? `${durum.kalanGun} ${durum.kalanGun === 1 ? "day" : "days"} left` : `${durum.kalanGun} gün kaldı`}</b></span>
             ) : (
               <span data-lisans={donem ?? ""}><span className="hidden min-[380px]:inline">{lisansYazisi(donem, durum.bitis, dil)}</span><span className="min-[380px]:hidden">{lisansYazisi(donem, durum.bitis, dil, true)}</span>
-                {/* Renewal reminder (card payment on, task 81): a monthly or yearly licence with 3 days or less left. */}
-                {!teknisyen && IYZICO_ACIK && durum.tur === "aktif" && (donem === "aylik" || donem === "yillik") && durum.bitis.getTime() - Date.now() <= 3 * 86_400_000 && (
-                  <> · <Link href="/abonelik" data-lisans-yenile className="hover:text-white" style={{ color: "#fff", textDecoration: "underline", textUnderlineOffset: 3, whiteSpace: "nowrap" }}>{c("Yenile", "Renew")}</Link></>
+                {/* Renewal reminder: a monthly or yearly licence with 3 days or less left. Card payment on (task 81): link to
+                    /abonelik; off (task 89): the licence panel for the same licence type. */}
+                {!teknisyen && durum.tur === "aktif" && (donem === "aylik" || donem === "yillik") && durum.bitis.getTime() - Date.now() <= 3 * 86_400_000 && (
+                  <> · <LisansAlDugme donem={donem} data-lisans-yenile className="hover:text-white" style={{ ...SERIT_BAG, padding: 0 }}>{c("Yenile", "Renew")}</LisansAlDugme></>
                 )}
               </span>
             )}
           </span>
-          {!teknisyen && (durum.tur === "deneme" || durum.tur === "bitti") && <Link href="/abonelik" data-lisans-al className="hover:text-white" style={{ color: "#fff", textDecoration: "underline", textUnderlineOffset: 3, whiteSpace: "nowrap", flex: "none", display: "inline-block", padding: "11px 4px", margin: "-11px -4px" }}>{c("Lisans al", "Get a licence")}</Link>}
+          {!teknisyen && (durum.tur === "deneme" || durum.tur === "bitti") && <LisansAlDugme data-lisans-al className="hover:text-white" style={{ ...SERIT_BAG, flex: "none", display: "inline-block", padding: "11px 4px", margin: "-11px -4px" }}>{c("Lisans al", "Get a licence")}</LisansAlDugme>}
           {!teknisyen && durum.tur === "aktif" && ODEME_ACIK && stripeMusteri && (
             <button
               data-abonelik-yonet
@@ -281,6 +288,7 @@ export default function HesapKapisi({ children }: { children: React.ReactNode })
       <EkipBaglam.Provider value={ekip}>
         <SaltOkunurBaglam.Provider value={saltOkunur}>{children}</SaltOkunurBaglam.Provider>
       </EkipBaglam.Provider>
-    </>
+      {panel && ekip && <LisansPaneli donem={panel} uid={ekip.hesapId} eposta={durum.eposta} dil={dil} onKapat={() => setPanel(null)} />}
+    </LisansPaneliBaglam.Provider>
   );
 }

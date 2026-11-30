@@ -28,6 +28,8 @@ const YOL: Record<string, string> = {
   dunya: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z M3 12h18 M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z",
   veri: "M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3z M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6 M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3",
   kisi: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8",
+  kopya: "M9 9h11v11H9z M15 9V4H4v11h5",
+  dis: "M14 4h6v6 M20 4l-9 9 M18 14v6H4V6h6",
 };
 
 export default function Ikon({ ad, boy = 18, kalinlik = 1.9, className, style }: { ad: keyof typeof YOL | string; boy?: number; kalinlik?: number; className?: string; style?: React.CSSProperties }) {

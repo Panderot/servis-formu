@@ -14,6 +14,7 @@ import SifreKarti from "./SifreKarti";
 import MusteriBilgiKarti from "./MusteriBilgiKarti";
 import HosGeldinKarti, { hosGeldinKapali } from "./HosGeldinKarti";
 import { SALT_OKUNUR_UYARI, useSaltOkunur } from "./HesapKapisi";
+import { LisansAlDugme } from "./LisansPaneli";
 import { DilDugmesi } from "./Dil";
 import { Gecis, Iskelet, KaydetDugme, Liste, NavGosterge, Sayi, TostAlani, kaydirGel, kaydirGit, tostGoster, useGenis } from "./Hareket";
 import { dilSec, useDil } from "../lib/dil";
@@ -309,9 +310,9 @@ export default function Uygulama({ mod }: { mod: Mod }) {
             </Link>
             <div style={{ fontSize: 11.5, color: "var(--muted)", fontWeight: 600, padding: "6px 6px 0", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{firma.ad || c("Firma adı girilmedi", "No company name yet")}</div>
             {saltOkunur ? (
-              <Link href="/abonelik" data-lisans-al className="btn" style={{ marginTop: 18, width: "100%", justifyContent: "flex-start" }}>
+              <LisansAlDugme data-lisans-al className="btn" style={{ marginTop: 18, width: "100%", justifyContent: "flex-start" }}>
                 <span style={{ width: 22, height: 22, borderRadius: 7, background: "rgba(255,255,255,.2)", display: "grid", placeItems: "center" }}><Ikon ad="anahtar" boy={14} /></span>{c("Lisans al", "Get a licence")}
-              </Link>
+              </LisansAlDugme>
             ) : (
               <button className="btn" style={{ marginTop: 18, width: "100%", justifyContent: "flex-start" }} onClick={() => yeniForm()}>
                 <span style={{ width: 22, height: 22, borderRadius: 7, background: "rgba(255,255,255,.2)", display: "grid", placeItems: "center" }}><Ikon ad="arti" boy={14} kalinlik={2.6} /></span>{c("Yeni servis formu", "New service form")}
@@ -382,7 +383,7 @@ export default function Uygulama({ mod }: { mod: Mod }) {
               <button key={g} className="alt-sekme" data-on={gor === g} onClick={() => git(g)} style={{ background: "none", border: "none", fontWeight: 700, fontSize: 11.5, padding: "6px 4px", display: "grid", justifyItems: "center", gap: 3, color: gor === g ? "var(--ink)" : "var(--faint)" }}><Ikon ad={ik} boy={19} style={{ color: gor === g ? "var(--accent)" : "var(--faint)" }} />{t}</button>
             ))}
             {saltOkunur ? (
-              <Link href="/abonelik" data-lisans-al className="btn" style={{ padding: "11px 6px", fontSize: 13.5, gap: 5, whiteSpace: "nowrap" }}><Ikon ad="anahtar" boy={15} />{c("Lisans al", "Get a licence")}</Link>
+              <LisansAlDugme data-lisans-al className="btn" style={{ padding: "11px 6px", fontSize: 13.5, gap: 5, whiteSpace: "nowrap" }}><Ikon ad="anahtar" boy={15} />{c("Lisans al", "Get a licence")}</LisansAlDugme>
             ) : (
               <button className="btn" style={{ padding: "11px 6px", fontSize: 13.5, gap: 5, whiteSpace: "nowrap" }} onClick={() => yeniForm()}><Ikon ad="arti" boy={15} kalinlik={2.6} />{c("Yeni form", "New form")}</button>
             )}
